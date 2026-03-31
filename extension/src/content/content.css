@@ -1,0 +1,219 @@
+/* Injected HUD styling */
+.clarity-hud {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  background: rgba(13, 17, 23, 0.85);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  padding: 12px 16px;
+  color: #e6edf3;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  pointer-events: auto; /* allow clicking HUD tools */
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+  z-index: 2147483647;
+  transition: all 0.3s ease;
+}
+
+.hud-panel {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.hud-icon {
+  font-size: 24px;
+}
+
+.hud-stats {
+  display: flex;
+  flex-direction: column;
+}
+
+.hud-stats strong {
+  font-size: 14px;
+  font-weight: 600;
+  background: linear-gradient(90deg, #bb86fc, #03dac5);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.hud-stats span {
+  font-size: 11px;
+  color: #8b949e;
+}
+
+.detox-badge {
+  background: rgba(255, 85, 85, 0.15);
+  color: #ff5555;
+  border: 1px solid rgba(255, 85, 85, 0.3);
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  margin-left: auto;
+}
+
+.tf-indicator {
+  background: rgba(3, 218, 197, 0.15);
+  color: #03dac5;
+  border: 1px solid rgba(3, 218, 197, 0.3);
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  margin-left: auto;
+}
+
+/* Injected DOM modifications for host page (Instagram) */
+.clarity-post-badge {
+  background: rgba(187, 134, 252, 0.1);
+  border: 1px solid rgba(187, 134, 252, 0.3);
+  color: #bb86fc;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  margin: 8px;
+  display: inline-block;
+  font-family: inherit;
+  backdrop-filter: blur(4px);
+  z-index: 999;
+  pointer-events: auto;
+}
+
+/* Detox mode overrides on Instagram */
+body.clarity-detox-active article img {
+  filter: grayscale(80%) blur(5px) !important;
+  transition: filter 0.3s ease;
+}
+
+body.clarity-detox-active article:hover img {
+  filter: grayscale(0%) blur(0px) !important;
+}
+
+body.clarity-detox-active nav,
+body.clarity-detox-active aside {
+  opacity: 0.1 !important;
+  pointer-events: none !important;
+  transition: opacity 0.3s ease;
+}
+
+/* Modal Styling */
+.clarity-modal-backdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(4px);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 2147483647;
+  pointer-events: auto;
+}
+
+.clarity-modal {
+  background: #0d1117;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 12px;
+  width: 90%;
+  max-width: 400px;
+  color: #e6edf3;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+  animation: clarity-fade-in 0.2s ease-out;
+}
+
+@keyframes clarity-fade-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.modal-header {
+  padding: 16px 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.modal-header h3 {
+  margin: 0;
+  font-size: 16px;
+  background: linear-gradient(90deg, #bb86fc, #03dac5);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.close-btn {
+  background: none;
+  border: none;
+  color: #8b949e;
+  font-size: 24px;
+  cursor: pointer;
+  line-height: 1;
+  padding: 0;
+}
+
+.close-btn:hover {
+  color: #e6edf3;
+}
+
+.modal-body {
+  padding: 20px;
+}
+
+.modal-intro {
+  font-size: 13px;
+  color: #8b949e;
+  margin: 0 0 16px 0;
+}
+
+.stat-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+  font-size: 13px;
+  background: rgba(255, 255, 255, 0.03);
+  padding: 10px 12px;
+  border-radius: 6px;
+}
+
+.highlight-tag {
+  color: #58a6ff;
+  font-weight: 500;
+}
+
+.negative-score {
+  color: #ff7b72;
+  font-weight: 500;
+}
+
+.alert-flag {
+  color: #ffa657;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+}
+
+.alert-flag::before {
+  content: "⚠️";
+  margin-right: 6px;
+}
+
+.modal-note {
+  font-size: 11px;
+  color: #8b949e;
+  margin: 20px 0 0 0;
+  padding-top: 16px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.1);
+}

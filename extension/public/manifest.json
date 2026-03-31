@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "Clarity Lens",
+  "version": "1.0.0",
+  "description": "Restores transparency to social media algorithmic feeds. (MVP targeting Instagram)",
+  "permissions": ["storage", "activeTab"],
+  "host_permissions": ["*://*.instagram.com/*"],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Clarity Lens Control Panel"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["*://*.instagram.com/*"],
+      "js": ["content.js"]
+    }
+  ]
+}
