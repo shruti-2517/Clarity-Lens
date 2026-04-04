@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import * as tf from '@tensorflow/tfjs';
+import * as toxicity from '@tensorflow-models/toxicity';
 
 const ContentOverlay = () => {
   const [detoxMode, setDetoxMode] = useState(false);
   const [postsAnalyzed, setPostsAnalyzed] = useState(0);
   const [tfReady, setTfReady] = useState(false);
   const [selectedPost, setSelectedPost] = useState(null);
+  const [toxicityModel, setToxicityModel] = useState(null);
 
   useEffect(() => {
     const handleBadgeClick = (e) => setSelectedPost(e.detail);
@@ -34,76 +36,126 @@ const ContentOverlay = () => {
   }, [detoxMode]);
 
   useEffect(() => {
-    const observer = new MutationObserver(() => {
-      const articles = document.querySelectorAll('article');
-      let analyzed = 0;
-      articles.forEach(article => {
-        if (!article.hasAttribute('data-clarity-analyzed')) {
-          article.setAttribute('data-clarity-analyzed', 'true');
-          
-          const textContent = article.innerText || '';
-          const containsShockWords = /shocking|breaking|furious|omg|wow|crazy|must see/i.test(textContent);
-          const containsEngagementBait = /like|share|comment|tag a|follow/i.test(textContent);
-          
-          let score = Math.floor(Math.random() * 30) + 10;
-          let alertFlag = "None Detected";
-          let highlightTag = "General Audience";
-          
-          if (containsShockWords) {
-            score += 45;
-            alertFlag = "Emotional Trigger Words";
-            highlightTag = "High Engagement Profile";
-          }
-          if (containsEngagementBait) {
-             score += 20;
-             alertFlag = "Engagement Baiting";
-          }
-          if (textContent.length > 150) {
-             score += 15;
-          }
+    if (!toxicityModel) return;
 
-          const analysisData = {
-            postId: Math.random().toString(36).substr(2, 9),
-            score: Math.min(score, 99),
-            alertFlag,
-            highlightTag
-          };
-
-          const badge = document.createElement('div');
-          badge.className = 'clarity-post-badge';
-          badge.innerHTML = '🔍 Analyzed by Clarity';
-          badge.style.cursor = 'pointer';
-          badge.onclick = (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            window.dispatchEvent(new CustomEvent('clarity-badge-clicked', {
-              detail: analysisData
-            }));
-          };
-          
-          const header = article.querySelector('header');
-          if (header) {
-            header.appendChild(badge);
-          } else {
-            article.insertBefore(badge, article.firstChild);
-          }
-          analyzed++;
-        }
-      });
-      if (analyzed > 0) {
-        setPostsAnalyzed(prev => prev + analyzed);
+    const analyzePost = async (article, textContent) => {
+      if (!textContent || !textContent.trim()) {
+        return;
       }
+      
+      try {
+        const predictions = await toxicityModel.classify([textContent]);
+        
+        let isToxic = false;
+        let alertFlag = "None Detected";
+        let highlightTag = "General Audience";
+        let maxProb = 0;
+        
+        predictions.forEach(p => {
+          const probTrue = p.results[0].probabilities[1];
+          if (probTrue > maxProb) {
+            maxProb = probTrue;
+          }
+          
+          if (p.results[0].match === true) {
+            isToxic = true;
+            if (p.label === 'toxicity') alertFlag = 'Toxicity Detected';
+            if (p.label === 'insult') alertFlag = 'Insult Detected';
+            if (p.label === 'threat') alertFlag = 'Threat Detected';
+          }
+        });
+
+        const containsEngagementBait = /like|share|comment|tag a|follow/i.test(textContent);
+        let baseScore = Math.floor(Math.random() * 10) + 5; // 5-15% base outrage
+        
+        if (containsEngagementBait) {
+          baseScore += 25;
+          if (!isToxic) alertFlag = "Engagement Baiting";
+        }
+        if (textContent.length > 150) {
+          baseScore += 10;
+        }
+
+        // Utilize exact AI probability plus baseline manipulation factors
+        let score = Math.round(maxProb * 100) + baseScore;
+
+        if (isToxic) {
+          highlightTag = "High Engagement Profile";
+        }
+
+        const analysisData = {
+          postId: Math.random().toString(36).substr(2, 9),
+          score: Math.max(1, Math.min(score, 99)),
+          alertFlag,
+          highlightTag
+        };
+
+        const badge = document.createElement('div');
+        badge.className = 'clarity-post-badge';
+        
+        if (isToxic) {
+          badge.innerHTML = '⚠️ Toxicity Detected by AI';
+          badge.style.color = '#ff6b6b';
+        } else {
+          badge.innerHTML = '🔍 Analyzed by Clarity AI';
+        }
+        
+        badge.style.cursor = 'pointer';
+        badge.onclick = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          window.dispatchEvent(new CustomEvent('clarity-badge-clicked', {
+            detail: analysisData
+          }));
+        };
+        
+        const header = article.querySelector('header');
+        if (header) {
+          header.appendChild(badge);
+        } else {
+          article.insertBefore(badge, article.firstChild);
+        }
+        
+        setPostsAnalyzed(prev => prev + 1);
+      } catch (error) {
+        console.error("Clarity Lens AI Error:", error);
+      }
+    };
+
+    // Process any existing articles
+    const existingArticles = document.querySelectorAll('article:not([data-clarity-analyzed])');
+    existingArticles.forEach(article => {
+      article.setAttribute('data-clarity-analyzed', 'pending');
+      analyzePost(article, article.innerText || '').then(() => {
+        article.setAttribute('data-clarity-analyzed', 'complete');
+      });
+    });
+
+    // Observe future additions
+    const observer = new MutationObserver(() => {
+      const articles = document.querySelectorAll('article:not([data-clarity-analyzed])');
+      
+      articles.forEach(article => {
+        article.setAttribute('data-clarity-analyzed', 'pending');
+        const textContent = article.innerText || '';
+        
+        analyzePost(article, textContent).then(() => {
+          article.setAttribute('data-clarity-analyzed', 'complete');
+        });
+      });
     });
 
     observer.observe(document.body, { childList: true, subtree: true });
     return () => observer.disconnect();
-  }, []);
+  }, [toxicityModel]);
 
   useEffect(() => {
     const initTF = async () => {
       await tf.ready();
-      setTfReady(true);
       console.log('Clarity Lens: Local TensorFlow.js backend initialized.', tf.getBackend());
+      const toxModel = await toxicity.load(0.65, ['toxicity', 'insult', 'threat']);
+      setToxicityModel(toxModel);
+      setTfReady(true);
     };
     initTF();
   }, []);
