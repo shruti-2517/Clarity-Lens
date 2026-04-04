@@ -40,7 +40,14 @@ module.exports = {
     new CopyPlugin({
       patterns: [
         { from: 'public/manifest.json', to: 'manifest.json' },
-        { from: 'public/popup.html', to: 'popup.html' }
+        { from: 'public/popup.html', to: 'popup.html' },
+        { from: 'node_modules/tesseract.js/dist/worker.min.js', to: 'tesseract/worker.min.js' },
+        { from: 'node_modules/tesseract.js-core/tesseract-core-lstm.wasm.js', to: 'tesseract/tesseract-core-lstm.wasm.js' },
+        { from: 'node_modules/tesseract.js-core/tesseract-core-lstm.wasm', to: 'tesseract/tesseract-core-lstm.wasm' },
+        { from: 'node_modules/tesseract.js-core/tesseract-core-simd-lstm.wasm.js', to: 'tesseract/tesseract-core-simd-lstm.wasm.js' },
+        { from: 'node_modules/tesseract.js-core/tesseract-core-simd-lstm.wasm', to: 'tesseract/tesseract-core-simd-lstm.wasm' },
+        { from: 'node_modules/tesseract.js-core/tesseract-core.wasm.js', to: 'tesseract/tesseract-core.wasm.js' },
+        { from: 'node_modules/tesseract.js-core/tesseract-core.wasm', to: 'tesseract/tesseract-core.wasm' }
       ],
     }),
   ],
