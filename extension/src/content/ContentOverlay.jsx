@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import * as tf from '@tensorflow/tfjs';
 import * as toxicity from '@tensorflow-models/toxicity';
+import { createWorker, OEM } from 'tesseract.js';
 
 // ─── Utility: deterministic hash from string ───────────────────────────
 function hashCode(str) {
@@ -101,7 +102,37 @@ const YT_VIDEO_SELECTORS = [
   'ytd-grid-video-renderer',       // Channel page grid
   'ytd-playlist-renderer',         // Playlist results
   'ytd-reel-item-renderer',        // Shorts shelf
+  'ytd-rich-grid-slim-media',      // Newer compact grid cards
+  'yt-lockup-view-model',          // New lockup renderer
 ].join(',');
+
+const YT_CONTAINER_SELECTORS = [
+  'ytd-rich-item-renderer',
+  'ytd-rich-grid-media',
+  'ytd-video-renderer',
+  'ytd-compact-video-renderer',
+  'ytd-grid-video-renderer',
+  'ytd-playlist-renderer',
+  'ytd-reel-item-renderer',
+  'ytd-rich-grid-slim-media',
+  'yt-lockup-view-model',
+  'ytd-rich-section-renderer',
+];
+
+function getYouTubeCandidates() {
+  const candidates = new Set(document.querySelectorAll(YT_VIDEO_SELECTORS));
+
+  // Fallback for layouts where card tags change but watch links stay stable.
+  const anchors = document.querySelectorAll(
+    'a#thumbnail[href*="/watch"], a#thumbnail[href*="/shorts/"], a#video-title-link[href*="/watch"], a#video-title[href*="/watch"]'
+  );
+  anchors.forEach(anchor => {
+    const container = anchor.closest(YT_CONTAINER_SELECTORS.join(','));
+    if (container) candidates.add(container);
+  });
+
+  return [...candidates].filter(el => el && el.isConnected);
+}
 
 const ContentOverlay = () => {
   const [detoxMode, setDetoxMode] = useState(false);
@@ -195,19 +226,32 @@ const ContentOverlay = () => {
         return;
       }
       try {
-        const { createWorker, OEM } = await import('tesseract.js');
-        const worker = await createWorker('eng', OEM.LSTM_ONLY, {
-          // Use extension-hosted worker files; blob workers are blocked by site CSP.
-          workerBlobURL: false,
-          workerPath: chrome.runtime.getURL('tesseract/worker.min.js'),
-          corePath: chrome.runtime.getURL('tesseract'),
-        });
+        const workerPath = chrome.runtime.getURL('tesseract/worker.min.js');
+        const corePath = chrome.runtime.getURL('tesseract');
+        let worker = null;
+
+        try {
+          // Preferred mode in content scripts: blob-backed worker avoids direct cross-origin Worker construction.
+          worker = await createWorker('eng', OEM.LSTM_ONLY, {
+            workerBlobURL: true,
+            workerPath,
+            corePath,
+          });
+        } catch {
+          // Fallback for environments where blob workers are disallowed.
+          worker = await createWorker('eng', OEM.LSTM_ONLY, {
+            workerBlobURL: false,
+            workerPath,
+            corePath,
+          });
+        }
+
         ocrWorkerRef.current = worker;
         ocrReady.current = true;
         console.log('Clarity Lens: Tesseract OCR worker ready.');
       } catch (err) {
         const reason = err?.message || String(err || 'Unknown error');
-        console.warn(`Clarity Lens: OCR init failed, proceeding without OCR. ${reason}`);
+        console.info(`Clarity Lens: OCR unavailable on this page, proceeding without OCR. ${reason}`);
       }
     };
     initOCR();
@@ -262,28 +306,46 @@ const ContentOverlay = () => {
 
     // Platform-specific engagement bait patterns
     const engagementBaitPatterns = platform === 'youtube'
-      ? /\b(smash that like|subscribe now|hit the bell|drop a comment|share this video|don't forget to subscribe|like and subscribe|comment down below|giveaway|link in description|limited time)\b/i
-      : /\b(tag a friend|share this|double tap|drop a|comment below|follow for|giveaway|link in bio)\b/i;
+      ? /\b(smash that like|subscribe now|hit the bell|drop a comment|share this video|don't forget to subscribe|like and subscribe|comment down below|giveaway|link in description|limited time|watch till the end|you won't believe|must watch)\b/gi
+      : /\b(tag a friend|share this|double tap|drop a|comment below|follow for|giveaway|link in bio|watch till end|don't miss)\b/gi;
+    const loadedWordsPattern = /\b(shocking|outrage|exposed|destroyed|insane|unbelievable|must watch|urgent|crazy|wild|breaking)\b/gi;
+    const toxicityWordsPattern = /\b(hate|idiot|stupid|trash|loser|moron|kill|worthless|disgusting)\b/gi;
 
-    const containsEngagementBait = engagementBaitPatterns.test(textContent);
-    const containsShoutyText = /[A-Z]{6,}|!{2,}|\?{2,}/.test(textContent);
-    const containsLoadedWords = /\b(shocking|outrage|exposed|destroyed|insane|unbelievable|must watch|urgent)\b/i.test(textContent);
+    const engagementHits = (textContent.match(engagementBaitPatterns) || []).length;
+    const loadedWordHits = (textContent.match(loadedWordsPattern) || []).length;
+    const toxicityWordHits = (textContent.match(toxicityWordsPattern) || []).length;
+    const capsBursts = (textContent.match(/[A-Z]{5,}/g) || []).length;
+    const punctuationBursts = (textContent.match(/[!?]{2,}/g) || []).length;
+    const wordCount = textContent.trim() ? textContent.trim().split(/\s+/).length : 0;
 
-    // Deterministic base score
-    const hash = hashCode(combinedText);
-    let baseScore = (hash % 11) + 5;
+    const containsEngagementBait = engagementHits > 0;
+    const containsShoutyText = capsBursts + punctuationBursts > 0;
+    const containsLoadedWords = loadedWordHits > 0;
 
-    if (containsEngagementBait) {
-      baseScore += 25;
-      if (!isToxic) alertFlag = 'Engagement Baiting';
+    let signalScore = 0;
+    signalScore += Math.min(20, engagementHits * 10);
+    signalScore += Math.min(14, loadedWordHits * 7);
+    signalScore += Math.min(16, toxicityWordHits * 8);
+    signalScore += Math.min(10, (capsBursts * 4) + (punctuationBursts * 3));
+    signalScore += Math.min(8, Math.floor(wordCount / 24));
+
+    if (containsEngagementBait && !isToxic) {
+      alertFlag = 'Engagement Baiting';
+    } else if ((containsLoadedWords || containsShoutyText) && !isToxic) {
+      alertFlag = 'Sensational Framing';
     }
-    if (containsShoutyText) baseScore += 8;
-    if (containsLoadedWords) baseScore += 8;
-    if (combinedText.length > 150) baseScore += 10;
 
-    const tuningMultiplier = algorithmTuning / 100;
-    let score = Math.round((maxProb * 100 * tuningMultiplier) + baseScore);
-    if (isToxic || containsLoadedWords || containsShoutyText) highlightTag = 'High Engagement Profile';
+    // Keep default tuning near 1.0 so scores do not skew too low at startup.
+    const tuningMultiplier = 0.75 + ((algorithmTuning / 100) * 0.6);
+    const toxicityScore = maxProb * 100;
+    const calibratedBase = 28;
+    let score = Math.round((calibratedBase + (toxicityScore * 0.45) + signalScore) * tuningMultiplier);
+
+    if (score >= 70 || isToxic || containsLoadedWords || containsShoutyText) {
+      highlightTag = 'High Engagement Profile';
+    } else if (score >= 45) {
+      highlightTag = 'Mixed Engagement Signals';
+    }
 
     let ocrFlag = '';
     if (ocrText) {
@@ -381,8 +443,8 @@ const ContentOverlay = () => {
 
       // Place badge near the title for YouTube
       const titleContainer =
-        element.querySelector('#meta, #details, .details') ||
-        element.querySelector('#dismissible');
+        element.querySelector('#meta, #details, .details, #text-container, #main-link') ||
+        element.querySelector('#dismissible, #content, #contents');
 
       injectBadge(element, analysisData, titleContainer);
       setPostsAnalyzed(prev => prev + 1);
@@ -407,9 +469,7 @@ const ContentOverlay = () => {
           });
         });
       } else if (platform === 'youtube') {
-        const videos = document.querySelectorAll(
-          `${YT_VIDEO_SELECTORS}`
-        );
+        const videos = getYouTubeCandidates();
         videos.forEach(video => {
           if (video.hasAttribute('data-clarity-analyzed')) return;
           // Ensure the video renderer has a title before analyzing

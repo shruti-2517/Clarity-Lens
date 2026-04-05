@@ -303,7 +303,9 @@ ytd-rich-item-renderer .clarity-post-badge,
 ytd-video-renderer .clarity-post-badge,
 ytd-compact-video-renderer .clarity-post-badge,
 ytd-grid-video-renderer .clarity-post-badge,
-ytd-reel-item-renderer .clarity-post-badge {
+ytd-reel-item-renderer .clarity-post-badge,
+ytd-rich-grid-slim-media .clarity-post-badge,
+yt-lockup-view-model .clarity-post-badge {
   display: block;
   margin: 6px 0 4px 0;
   font-size: 11px;
@@ -365,4 +367,3 @@ ytd-compact-video-renderer.clarity-filtered-post::after {
   pointer-events: none;
   white-space: nowrap;
 }
-

@@ -4,7 +4,12 @@
   "version": "1.1.0",
   "description": "Restores transparency to social media algorithmic feeds. Supports Instagram & YouTube.",
   "permissions": ["storage", "activeTab", "tabs"],
-  "host_permissions": ["*://*.instagram.com/*", "*://*.youtube.com/*"],
+  "host_permissions": [
+    "*://instagram.com/*",
+    "*://*.instagram.com/*",
+    "*://youtube.com/*",
+    "*://*.youtube.com/*"
+  ],
   "action": {
     "default_popup": "popup.html",
     "default_title": "Clarity Lens Control Panel"
@@ -15,18 +20,23 @@
   },
   "content_scripts": [
     {
-      "matches": ["*://*.instagram.com/*"],
+      "matches": ["*://instagram.com/*", "*://*.instagram.com/*"],
       "js": ["content.js"]
     },
     {
-      "matches": ["*://*.youtube.com/*"],
+      "matches": ["*://youtube.com/*", "*://*.youtube.com/*"],
       "js": ["content.js"]
     }
   ],
   "web_accessible_resources": [
     {
       "resources": ["tesseract/*"],
-      "matches": ["*://*.instagram.com/*", "*://*.youtube.com/*"]
+      "matches": [
+        "*://instagram.com/*",
+        "*://*.instagram.com/*",
+        "*://youtube.com/*",
+        "*://*.youtube.com/*"
+      ]
     }
   ]
 }
